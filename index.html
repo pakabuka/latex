@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>LaTeX Compiler</title>
+  <style>
+    :root {
+      /* Apple Dark Mode Palette */
+      --bg: #000000;
+      --panel: #1d1d1f; /* Surface gray */
+      --text: #f5f5f7;  /* Off-white */
+      --muted: #86868b; /* Apple text gray */
+      --border: #424245;
+      --accent: #2997ff; /* Apple Blue */
+      --danger: #ff453a;
+      
+      --radius-l: 24px;
+      --radius-s: 980px; /* Pill shape */
+      
+      --font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono-stack: "SF Mono", "Menlo", "Monaco", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    
+    html, body { 
+      height: 100%; 
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-stack);
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.01em;
+    }
+
+    /* --- Navigation --- */
+    .topbar {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .brand {
+      font-weight: 600;
+      font-size: 19px; /* Apple standard header size */
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+    }
+
+    .brand .pill {
+      font-size: 10px;
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .brand .pill.ok { border-color: var(--accent); color: var(--accent); }
+
+    /* --- Toolbar & Controls --- */
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    /* Apple-style Toggle */
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .toggle input { accent-color: var(--accent); }
+
+    .select {
+      background: transparent;
+      color: var(--accent);
+      border: none;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      padding-right: 5px;
+      text-align: right;
+      outline: none;
+      font-family: var(--font-stack);
+    }
+    .select:hover { opacity: 0.8; }
+
+    /* --- Buttons --- */
+    .btn {
+      padding: 6px 16px;
+      border-radius: var(--radius-s);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+      outline: none;
+    }
+
+    /* Secondary Button (Dark Gray) */
+    .btn {
+      background: rgba(255,255,255,0.1);
+      color: var(--text);
+    }
+    .btn:hover { background: rgba(255,255,255,0.18); }
+    .btn:active { transform: scale(0.98); }
+
+    /* Primary Button (White on Black / High Contrast) */
+    .btn.primary {
+      background: #ffffff;
+      color: #000000;
+      font-weight: 600;
+    }
+    .btn.primary:hover { background: #e0e0e0; }
+
+    .btn.danger { color: var(--danger); background: transparent; padding: 0; }
+    .btn.danger:hover { opacity: 0.7; background: transparent; }
+
+    /* --- Main Grid Layout --- */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 20px;
+      height: calc(100vh - 52px);
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* --- Panels (Bento Box Style) --- */
+    .panel {
+      background: var(--panel);
+      border-radius: var(--radius-l);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .panelHeader {
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .panelHeader .title {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    /* --- Editor --- */
+    textarea#editor {
+      flex: 1;
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--mono-stack);
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 0 24px 20px 24px;
+      resize: none;
+      outline: none;
+    }
+    
+    /* Scrollbar Styling */
+    textarea::-webkit-scrollbar { width: 10px; }
+    textarea::-webkit-scrollbar-track { background: transparent; }
+    textarea::-webkit-scrollbar-thumb { background: #424245; border-radius: 10px; border: 3px solid var(--panel); }
+
+    /* --- Preview --- */
+    iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #333; /* Darker bg for PDF context */
+    }
+
+    /* --- Status Footer --- */
+    .status {
+      padding: 12px 24px;
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px solid rgba(255,255,255,0.05);
+      background: rgba(0,0,0,0.2);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    
+    .status .pill {
+        background: rgba(255,255,255,0.1);
+        padding: 2px 8px;
+        border-radius: 4px;
+    }
+    
+    .status .pill.ok { color: var(--text); }
+    .status .pill.warn { color: var(--danger); }
+
+    /* --- Mobile --- */
+    .mobileNote { display: none; padding: 20px; text-align: center; color: var(--muted); font-size: 12px;}
+
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; height: auto; padding: 10px; }
+      .panel { min-height: 500px; margin-bottom: 20px; }
+      .topbar { overflow-x: auto; }
+      .toolbar { gap: 8px; }
+      .btn { padding: 6px 12px; }
+      .mobileNote { display: block; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <svg width="18" height="22" viewBox="0 0 384 512" fill="white"><path d="M384 121.9c0-6.3-2.5-12.4-7-16.9L279.1 7c-4.5-4.5-10.6-7-17-7H256v128h128v-6.1zM192 336h160c17.7 0 32-14.3 32-32V160H256c-17.7 0-32-14.3-32-32V0H48C21.5 0 0 21.5 0 48v416c0 26.5 21.5 48 48 48h288c26.5 0 48-21.5 48-48v-32H192v-96zm-32-80h-96c-17.7 0-32 14.3-32 32v192c0 17.7 14.3 32 32 32h96c17.7 0 32-14.3 32-32V288c0-17.7-14.3-32-32-32zm0 192H96V288h64v160z"/></svg>
+      LaTeX Pro
+      <div class="pill" id="netPill">online</div>
+    </div>
+
+    <div class="toolbar">
+      <label class="toggle" title="Auto-compile">
+        <input id="autoCompile" type="checkbox" />
+        Auto
+      </label>
+
+      <select id="engine" class="select" title="TeX engine">
+        <option value="pdflatex">pdfLaTeX</option>
+        <option value="xelatex">XeLaTeX</option>
+        <option value="lualatex">LuaLaTeX</option>
+      </select>
+
+      <button class="btn primary" id="compileBtn">Compile</button>
+      <button class="btn" id="downloadBtn">Download</button>
+      <button class="btn" id="logBtn">Log</button>
+      <button class="btn danger" id="resetBtn">Reset</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panelHeader">
+        <div class="title">Editor</div>
+        <div class="hint">⌘ + Enter to run</div>
+      </div>
+      <textarea id="editor" spellcheck="false" placeholder="Type LaTeX here..."></textarea>
+      <div class="status">
+        <span class="pill" id="statusPill">idle</span>
+        <span id="statusText">Ready to create.</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panelHeader">
+        <div class="title">Preview</div>
+        <div class="hint">PDF Rendering</div>
+      </div>
+      <iframe id="preview" name="previewFrame" title="PDF Preview"></iframe>
+      <div class="status">
+        <span>Powered by texlive.net</span>
+      </div>
+    </div>
+  </div>
+  
+  <div class="mobileNote">
+     For the best experience, use a larger display.
+  </div>
+
+  <form id="compileForm" method="POST" action="https://texlive.net/cgi-bin/latexcgi" target="previewFrame" enctype="multipart/form-data" style="display:none">
+    <input type="hidden" name="filename[]" value="document.tex" />
+    <textarea id="filecontentsField" name="filecontents[]"></textarea>
+    <input type="hidden" id="engineField" name="engine" value="pdflatex" />
+    <input type="hidden" id="returnField" name="return" value="pdfjs" />
+  </form>
+
+  <script>
+    // Logic remains strictly functional
+    const STORAGE_KEY = "latex_compiler_source_v1";
+    const editor = document.getElementById("editor");
+    const autoCompile = document.getElementById("autoCompile");
+    const engineSel = document.getElementById("engine");
+    const compileBtn = document.getElementById("compileBtn");
+    const logBtn = document.getElementById("logBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const compileForm = document.getElementById("compileForm");
+    const filecontentsField = document.getElementById("filecontentsField");
+    const engineField = document.getElementById("engineField");
+    const returnField = document.getElementById("returnField");
+    const statusPill = document.getElementById("statusPill");
+    const statusText = document.getElementById("statusText");
+    const netPill = document.getElementById("netPill");
+
+    const STARTER = String.raw`\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{lmodern}
+
+\title{\textbf{Hello, \LaTeX}}
+\author{Designed in California}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section*{Concept}
+This interface is designed to focus on your content. The chrome is minimal, the typography is clean, and the distractions are removed.
+
+\[
+e^{i\pi} + 1 = 0
+\]
+
+\end{document}
+`;
+
+    function setStatus(kind, text){
+      statusPill.className = "pill";
+      if (kind === "ok") statusPill.classList.add("ok");
+      if (kind === "warn") statusPill.classList.add("warn");
+      statusPill.textContent = kind;
+      statusText.textContent = text;
+    }
+
+    function saveLocal(){ try { localStorage.setItem(STORAGE_KEY, editor.value); } catch (e) {} }
+    function loadLocal(){ try { const v = localStorage.getItem(STORAGE_KEY); return (v && v.trim().length) ? v : null; } catch (e) { return null; } }
+
+    function ensureDocument(tex){
+      const hasDocClass = /\\documentclass(\[.*?\])?\{.*?\}/.test(tex);
+      const hasBeginDoc = /\\begin\{document\}/.test(tex);
+      const hasEndDoc   = /\\end\{document\}/.test(tex);
+      if (hasDocClass && hasBeginDoc && hasEndDoc) return tex;
+      return String.raw`\documentclass{article}
+\usepackage{amsmath, amssymb}
+\begin{document}
+` + tex + String.raw`
+\end{document}
+`;
+    }
+
+    function compile({ mode = "pdfjs", target = "previewFrame" } = {}){
+      engineField.value = engineSel.value;
+      returnField.value = mode;
+      filecontentsField.value = ensureDocument(editor.value);
+      compileForm.target = target;
+      setStatus("busy", `Compiling...`);
+      compileForm.submit();
+      window.setTimeout(() => { setStatus("ok", `Synced.`); }, 900);
+    }
+
+    let debounceTimer = null;
+    function scheduleAutoCompile(){
+      if (!autoCompile.checked) return;
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => { saveLocal(); compile({ mode: "pdfjs", target: "previewFrame" }); }, 1000);
+    }
+
+    compileBtn.addEventListener("click", () => { saveLocal(); compile({ mode: "pdfjs", target: "previewFrame" }); });
+    logBtn.addEventListener("click", () => { saveLocal(); compile({ mode: "log", target: "previewFrame" }); setStatus("busy", "Fetching logs..."); });
+    downloadBtn.addEventListener("click", () => { saveLocal(); compile({ mode: "pdf", target: "_blank" }); setStatus("ok", "Downloaded."); });
+    resetBtn.addEventListener("click", () => { editor.value = STARTER; saveLocal(); setStatus("ok", "Reset."); compile({ mode: "pdfjs", target: "previewFrame" }); });
+    editor.addEventListener("input", () => { saveLocal(); scheduleAutoCompile(); });
+    engineSel.addEventListener("change", () => { saveLocal(); if (autoCompile.checked) compile({ mode: "pdfjs", target: "previewFrame" }); });
+    
+    editor.addEventListener("keydown", (e) => {
+      const isMac = navigator.platform.toUpperCase().includes("MAC");
+      const combo = (isMac ? e.metaKey : e.ctrlKey) && e.key === "Enter";
+      if (combo){ e.preventDefault(); saveLocal(); compile({ mode: "pdfjs", target: "previewFrame" }); }
+    });
+
+    function updateOnlinePill(){
+      const online = navigator.onLine;
+      netPill.textContent = online ? "Online" : "Offline";
+      netPill.style.opacity = online ? "0.5" : "1";
+      netPill.className = "pill " + (online ? "ok" : "warn");
+    }
+    window.addEventListener("online", updateOnlinePill);
+    window.addEventListener("offline", updateOnlinePill);
+    updateOnlinePill();
+
+    editor.value = loadLocal() || STARTER;
+    setStatus("idle", "Ready.");
+    compile({ mode: "pdfjs", target: "previewFrame" });
+  </script>
+</body>
+</html>
